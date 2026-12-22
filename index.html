@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><title>Kurye Takip</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--bd:#e2e5ea;--ac:#e8590c;--acx:#fff;--ok:#2b8a3e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b1f26;--tx:#f1f3f6;--mut:#98a2b3;--bd:#2c323c;--ok:#51cf66;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111418;--card:#1b1f26;--tx:#f1f3f6;--mut:#98a2b3;--bd:#2c323c;--ok:#51cf66;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px}
+h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:10px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:12px;padding:13px 16px;background:var(--ac);color:var(--acx);width:100%;margin-top:8px;display:block;text-align:center;text-decoration:none;cursor:pointer}
+button.alt,.btn.alt{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+button.sm{width:auto;padding:8px 12px;margin:0;font-size:14px}
+button.ok{background:var(--ok);color:#fff}
+textarea,select,input{font:inherit;width:100%;padding:12px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);margin-top:8px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;text-align:center}
+.stat b{display:block;font-size:34px;line-height:1.1}.stat span{color:var(--mut);font-size:13px}
+.row{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.tag{font-size:12px;padding:3px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);white-space:nowrap}
+.tag.t{color:var(--ok);border-color:var(--ok)}
+.mut{color:var(--mut);font-size:14px}.warn{background:#fff3bf;color:#5f3b00;border-radius:12px;padding:10px;margin-bottom:10px}
+</style></head><body><main>
+<div class="top"><h1>Kurye Takip</h1><button class="alt sm" id="sw" hidden>Rol değiştir</button></div>
+<div id="warn"></div><div id="stat"></div><div id="dyn"></div>
+</main>
+<script>
+window.dbReady=new Promise(r=>{window.__resolveDb=r});
+const COURIERS=["Kurye 1","Kurye 2","Kurye 3","Kurye 4","Kurye 5"];
+let role=null,db=null,adminHash,cpw,orders=[],shifts={},names={},nameInputs=[],sel=null,confirmEnd=false;
+try{role=localStorage.getItem("role")}catch(e){}if(role==="Yönetici")role=null;
+const $=s=>document.querySelector(s);
+function h(t,p,...k){const e=document.createElement(t);for(const x in p||{}){if(x==="on")for(const ev in p.on)e.addEventListener(ev,p.on[ev]);else if(x==="text")e.textContent=p[x];else e.setAttribute(x,p[x])}k.flat().forEach(c=>e.append(c));return e}
+const dayStart=()=>{const d=new Date();d.setHours(0,0,0,0);return d.getTime()};
+const dayKey=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const sid=c=>c.replace(" ","")+"_"+dayKey();
+const FC=["Setcard","Multinet","Metropol","Edenred","Pluxee"];
+const nm=c=>names[c]||c;
+const work=s=>(s.end||Date.now())-s.start-(s.gap||0);
+const hp=s=>{s="kurye:"+s;let a=3735928559,b=1103547991;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);return String(4294967296*(2097151&b)+(a>>>0))};
+function callNum(n,el){
+  const u="tel:"+n.replace(/[^0-9+]/g,"");
+  try{window.open(u,"_top")}catch(e){}
+  setTimeout(()=>{
+    if(document.hidden)return;
+    const no=()=>{el.textContent="Aranamadı, numarayı elle ara: "+n},yes=()=>{el.textContent="Numara kopyalandı: "+n+" (arama uygulamasına yapıştır)"};
+    try{navigator.clipboard.writeText(n).then(yes).catch(no)}catch(e){no()}
+  },900);
+}
+let ac=null,bellTimer,bellStop,bellSent=0,bellInit=false,lastBell=0;
+function unlock(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
+document.addEventListener("pointerdown",unlock);
+function beep(){if(!ac)return;[0,0.25,0.5].forEach((t,i)=>{const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type="square";o.frequency.value=i%2?880:1175;g.gain.setValueAtTime(0.0001,n);g.gain.exponentialRampToValueAtTime(0.4,n+0.02);g.gain.exponentialRampToValueAtTime(0.0001,n+0.2);o.connect(g);g.connect(ac.destination);o.start(n);o.stop(n+0.22)})}
+function closeBell(){clearInterval(bellTimer);clearTimeout(bellStop);const b=$("#bell");if(b)b.remove()}
+function onBell(){
+  if(!role||role==="Yönetici")return;
+  const s=shifts[sid(role)];if(!s||s.end)return;
+  closeBell();
+  const box=h("div",{id:"bell",style:"position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);z-index:99;background:#e8590c;color:#fff;border-radius:14px;padding:16px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.35)"},h("b",{text:"📦 Paket hazır! Gel al",style:"font-size:20px;display:block"}),h("button",{style:"background:#fff;color:#000",text:"Tamam",on:{click:closeBell}}));
+  document.body.append(box);
+  beep();bellTimer=setInterval(beep,2500);bellStop=setTimeout(closeBell,30000);
+  try{navigator.vibrate&&navigator.vibrate([400,200,400,200,400])}catch(e){}
+  try{if("Notification" in window&&Notification.permission==="granted")new Notification("Paket hazır!",{body:"Gel al"})}catch(e){}
+}
+function loadTess(){return new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=res;s.onerror=()=>rej(new Error("load"));document.head.append(s)})}
+function prep(file){return new Promise((res,rej)=>{const im=new Image(),u=URL.createObjectURL(file);im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);const x=c.getContext("2d");x.filter="grayscale(1) contrast(1.3)";x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c)};im.onerror=rej;im.src=u})}
+async function readPhoto(file,a,tel,st){
+  st.textContent="Fotoğraf hazırlanıyor...";
+  try{
+    const c=await prep(file);
+    st.textContent="Okuyucu yükleniyor (ilk seferde biraz sürer)...";
+    await loadTess();
+    const w=await Tesseract.createWorker("tur",1,{logger:m=>{if(m.status==="recognizing text")st.textContent="Okunuyor... %"+Math.round(m.progress*100)}});
+    const r=await w.recognize(c);await w.terminate();
+    let t=(r.data.text||"").trim();
+    const ph=t.match(/(?:\+?90[\s-]?|0)?\(?5\d{2}\)?[\s-]?\d{3}[\s-]?\d{2}[\s-]?\d{2}/);
+    if(ph){if(!tel.value)tel.value=ph[0].replace(/\s+/g," ").trim();t=t.replace(ph[0],"")}
+    t=t.replace(/\s*\n\s*/g,", ").replace(/\s{2,}/g," ").replace(/(,\s*){2,}/g,", ").replace(/^[,\s]+|[,\s]+$/g,"");
+    if(!t){st.textContent="Yazı okunamadı. Daha net ve yakın bir fotoğraf dene.";return}
+    a.value=t;
+    st.textContent="Okundu. Adresi kontrol edip düzelt, sonra gönder."+(ph?" Telefon da bulundu.":"");
+  }catch(e){st.textContent="Okunamadı. İnternet bağlantını kontrol edip tekrar dene."}
+}
+const pid=r=>"k"+(COURIERS.indexOf(r)+1);
+function loginView(r){
+  const isA=r==="Yönetici",cur=isA?adminHash:(cpw===undefined?undefined:(cpw[r]||null));
+  const dyn=$("#dyn");dyn.replaceChildren();
+  const err=h("div",{class:"mut",style:"color:#e03131;margin-top:8px"});
+  const back=h("button",{class:"alt",text:"Geri",on:{click:build}});
+  if(!db||cur===undefined){dyn.append(h("div",{class:"mut",text:"Bağlanıyor... birkaç saniye sonra tekrar dene."}),back);return}
+  const first=cur===null;
+  const p1=h("input",{type:"password",placeholder:first?"Yeni şifre (en az 4 karakter)":"Şifre",autocomplete:"off"});
+  const p2=first?h("input",{type:"password",placeholder:"Şifreyi tekrar yaz"}):"";
+  const go=h("button",{text:first?"Kaydet ve gir":"Giriş",on:{click:async()=>{
+    const v=p1.value;
+    if(first){if(v.length<4){err.textContent="En az 4 karakter olmalı.";return}if(v!==p2.value){err.textContent="Şifreler aynı değil.";return}
+      try{if(isA){await db.doc("settings/admin").set({hash:hp(v)});adminHash=hp(v)}else{await db.collection("pw").doc(pid(r)).set({courier:r,hash:hp(v)});cpw[r]=hp(v)}setRole(r)}catch(e){err.textContent="Kaydedilemedi."}}
+    else if(hp(v)===cur)setRole(r);else{err.textContent="Şifre yanlış.";p1.value=""}
+  }}});
+  dyn.append(h("h2",{text:(isA?"Yönetici":nm(r))+(first?" için şifre belirle":" girişi")}),p1,p2,err,go,back);
+}
+const payTxt=o=>o.pay==="Ödendi"?"Ödendi (online)":(o.amount?o.amount+" TL · "+(FC.includes(o.pay)?"Yemek kartı ("+o.pay+")":(o.pay||"Nakit")):"");
+const dlist=(c,s)=>today().filter(o=>o.courier===c&&o.status==="teslim"&&s&&o.deliveredAt>=s.start&&(!s.end||o.deliveredAt<=s.end));
+const sum=(c,s,t)=>dlist(c,s).filter(o=>(o.pay||"Nakit")===t).reduce((a,o)=>a+(+o.amount||0),0);
+const money=(c,s)=>"Nakit: "+sum(c,s,"Nakit")+" TL · Kart: "+sum(c,s,"Kart")+" TL · Yemek kartı: "+dlist(c,s).filter(o=>FC.includes(o.pay)).reduce((a,o)=>a+(+o.amount||0),0)+" TL";
+function fillSel(){if(!sel)return;const v=sel.value;sel.replaceChildren(...COURIERS.map(c=>h("option",{value:c,text:nm(c)})));if(v)sel.value=v}
+function fillNames(){nameInputs.forEach((i,k)=>{if(document.activeElement!==i)i.value=names[COURIERS[k]]||""})}
+const fmt=ms=>{const m=Math.max(0,Math.round(ms/60000));return Math.floor(m/60)+" sa "+(m%60)+" dk"};
+const today=()=>orders.filter(o=>o.createdAt>=dayStart()).sort((a,b)=>b.createdAt-a.createdAt);
+function delivered(c,s){return today().filter(o=>o.courier===c&&o.status==="teslim"&&s&&o.deliveredAt>=s.start&&(!s.end||o.deliveredAt<=s.end)).length}
+function setRole(r){role=r;confirmEnd=false;try{localStorage.setItem("role",r==="Yönetici"?"":(r||""))}catch(e){}build()}
+$("#sw").onclick=()=>setRole(null);
+
+function build(){
+  nameInputs=[];sel=null;$("#sw").hidden=!role;$("#stat").replaceChildren();
+  const dyn=$("#dyn");dyn.replaceChildren();
+  if(!role){
+    dyn.append(h("h2",{text:"Kim olarak giriyorsun?"}));
+    ["Yönetici",...COURIERS].forEach(r=>dyn.append(h("button",{class:r==="Yönetici"?"":"alt",text:nm(r),on:{click:()=>loginView(r)}})));
+    return;
+  }
+  if(role==="Yönetici"){
+    const a=h("textarea",{rows:"3",placeholder:"Teslimat adresi (mahalle, sokak, no, daire)"});
+    const s=h("select",{});sel=s;fillSel();const tel=h("input",{type:"tel",inputmode:"tel",placeholder:"Müşteri telefon numarası"});const amt=h("input",{type:"number",inputmode:"decimal",min:"0",placeholder:"Tutar (TL)"});const pay=h("select",{},["Nakit","Kart",...FC,"Ödendi"].map(t=>h("option",{value:t,text:t==="Nakit"?"Nakit (kapıda)":t==="Kart"?"Kart (kapıda)":t==="Ödendi"?"Ödendi (online)":"Yemek kartı: "+t})));
+    const b=h("button",{text:"Kuryeye gönder",on:{click:async()=>{
+      const v=a.value.trim();if(!v||!db)return;b.disabled=true;
+      try{await db.collection("orders").add({address:v,courier:s.value,phone:tel.value.trim(),amount:Number(amt.value)||0,pay:pay.value,status:"yeni",createdAt:Date.now()});a.value="";amt.value="";tel.value=""}catch(e){alert("Gönderilemedi, tekrar dene.")}
+      b.disabled=false}}});
+    const st=h("div",{class:"mut",style:"margin-top:6px"});
+    const mk=cap=>{const f=h("input",{type:"file",accept:"image/*",style:"display:none"});if(cap)f.setAttribute("capture","environment");f.addEventListener("change",()=>{const x=f.files[0];if(x)readPhoto(x,a,tel,st);f.value=""});return f};
+    const fc=mk(true),fg=mk(false);
+    const row2=h("div",{style:"display:flex;gap:8px"},h("button",{class:"alt",text:"📷 Fotoğraf çek",on:{click:()=>fc.click()}}),h("button",{class:"alt",text:"🖼 Galeriden seç",on:{click:()=>fg.click()}}),fc,fg);
+    $("#stat").append(h("div",{class:"card"},h("b",{text:"Yeni sipariş"}),row2,st,a,tel,s,amt,pay,b));nameInputs=COURIERS.map(c=>h("input",{placeholder:c,maxlength:"30"}));const nb=h("button",{class:"alt",text:"İsimleri kaydet",on:{click:async()=>{if(!db)return;const o={};COURIERS.forEach((c,i)=>o[c]=nameInputs[i].value.trim());try{await db.doc("settings/couriers").set({names:o});nb.textContent="Kaydedildi ✓";setTimeout(()=>nb.textContent="İsimleri kaydet",1500)}catch(e){alert("Kaydedilemedi.")}}}});$("#stat").append(h("details",{class:"card"},h("summary",{text:"Kurye isimleri"}),nameInputs,nb));fillNames();const pw=h("input",{type:"password",placeholder:"Yeni şifre (en az 4 karakter)"});const pb=h("button",{class:"alt",text:"Şifreyi değiştir",on:{click:async()=>{if(!db||pw.value.length<4){pb.textContent="En az 4 karakter";setTimeout(()=>pb.textContent="Şifreyi değiştir",1500);return}try{await db.doc("settings/admin").set({hash:hp(pw.value)});adminHash=hp(pw.value);pw.value="";pb.textContent="Değişti ✓"}catch(e){pb.textContent="Kaydedilemedi"}setTimeout(()=>pb.textContent="Şifreyi değiştir",1500)}}});$("#stat").append(h("details",{class:"card"},h("summary",{text:"Yönetici şifresi"}),pw,pb));
+  }
+  update();
+}
+function update(){
+  $("#warn").replaceChildren(db?"":h("div",{class:"warn",text:"Veri tabanına bağlanılamadı. İnternet bağlantını kontrol edip sayfayı yenile."}));
+  if(!role){if(!$("#dyn input"))build();return}
+  const dyn=$("#dyn");dyn.replaceChildren();
+  fillSel();role==="Yönetici"?admin(dyn):courier(dyn);
+}
+function admin(dyn){
+  const act=COURIERS.filter(c=>shifts[sid(c)]&&!shifts[sid(c)].end).length;
+  dyn.append(h("button",{text:Date.now()-bellSent<2500?"Gönderildi ✓ ("+act+" aktif kurye)":"🔔 Zili çal · paket hazır ("+act+" aktif kurye)",on:{click:async()=>{if(!db)return;try{await db.doc("bell/ring").set({at:Date.now()});bellSent=Date.now();update();setTimeout(update,2600)}catch(e){alert("Gönderilemedi.")}}}}));
+  dyn.append(h("h2",{text:"Bugünün özeti"}));
+  COURIERS.forEach(c=>{
+    const s=shifts[sid(c)],n=delivered(c,s),w=today().filter(o=>o.courier===c&&o.status==="yeni").length;
+    const st=!s?"Başlamadı":s.end?"Gün bitti · "+fmt(work(s)):"Çalışıyor · "+fmt(work(s));
+    dyn.append(h("div",{class:"card"},h("div",{class:"row"},h("b",{text:nm(c)}),h("span",{class:"tag",text:st})),h("div",{class:"mut",text:n+" teslim edildi · "+w+" bekliyor"}),h("div",{class:"mut",text:money(c,s)})));
+  });
+  dyn.append(h("h2",{text:"Siparişler"}));
+  const l=today();if(!l.length)dyn.append(h("div",{class:"mut",text:"Bugün henüz sipariş yok."}));
+  l.forEach(o=>dyn.append(h("div",{class:"card"},h("div",{class:"row"},h("b",{text:nm(o.courier)}),h("span",{class:"tag"+(o.status==="teslim"?" t":""),text:o.status==="teslim"?"Teslim edildi":"Yolda"})),h("div",{text:o.address}),h("div",{class:"mut",text:payTxt(o)}),h("div",{class:"mut",text:o.phone?"Tel: "+o.phone:""}),
+    o.status==="yeni"?h("button",{class:"alt sm",style:"margin-top:8px",text:"Sil",on:{click:()=>db&&db.collection("orders").doc(o.id).delete()}}):"")));
+  dyn.append(h("h2",{text:"Kurye şifreleri"}));
+  COURIERS.forEach(c=>dyn.append(h("div",{class:"card"},h("div",{class:"row"},h("b",{text:nm(c)}),h("span",{class:"tag"+(cpw&&cpw[c]?" t":""),text:cpw&&cpw[c]?"Şifre var":"Şifre yok"})),cpw&&cpw[c]?h("button",{class:"alt sm",style:"margin-top:8px",text:"Şifreyi sıfırla",on:{click:()=>{if(db)db.collection("pw").doc(pid(c)).delete()}}}):"")));
+}
+function courier(dyn){
+  const id=sid(role),s=shifts[id];
+  if(!s){
+    dyn.append(h("div",{class:"card"},h("b",{text:nm(role)}),h("div",{class:"mut",text:"Mesaiye başlamak için butona dokun."}),
+      h("button",{text:"Mesaiyi başlat",on:{click:()=>db&&db.collection("shifts").doc(id).set({courier:role,start:Date.now(),end:null})}})));
+    return;
+  }
+  const n=delivered(role,s);
+  dyn.append(h("div",{class:"stats"},
+    h("div",{class:"stat"},h("b",{text:String(n)}),h("span",{text:"Teslim edilen paket"})),
+    h("div",{class:"stat"},h("b",{text:fmt(work(s))}),h("span",{text:s.end?"Toplam çalışma":"Çalışma süresi"}))));
+  if(s.end){dyn.append(h("div",{class:"card",style:"margin-top:10px"},h("b",{text:"Gün tamamlandı"}),h("div",{class:"mut",text:"Bugün "+fmt(work(s))+" çalıştın ve "+n+" paket teslim ettin."}),h("div",{class:"mut",text:"Tahsilat → "+money(role,s)}),h("button",{text:"Yeniden işe başla",on:{click:()=>db&&db.collection("shifts").doc(id).update({end:null,gap:(s.gap||0)+(Date.now()-s.end)})}})));return}
+  dyn.append(h("div",{class:"mut",style:"margin-top:8px;text-align:center",text:"Tahsilat → "+money(role,s)}));if(!ac||ac.state!=="running")dyn.append(h("button",{class:"alt",text:"🔊 Zil sesini etkinleştir (bir kez dokun)",on:{click:()=>{unlock();try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission()}catch(e){}setTimeout(()=>{beep();update()},300)}}}));
+  dyn.append(h("h2",{text:"Bekleyen siparişler"}));
+  const mine=today().filter(o=>o.courier===role&&o.status==="yeni").reverse();
+  if(!mine.length)dyn.append(h("div",{class:"mut",text:"Şu an sana atanmış sipariş yok."}));
+  mine.forEach(o=>dyn.append(h("div",{class:"card"},h("div",{text:o.address}),h("b",{text:payTxt(o)}),
+    h("a",{class:"btn",target:"_blank",rel:"noopener",href:"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+encodeURIComponent(o.address),text:"Navigasyonu başlat"}),o.phone?h("a",{class:"btn alt",href:"tel:"+o.phone.replace(/[^0-9+]/g,""),text:"Müşteriyi ara · "+o.phone}):"",
+    h("button",{class:"ok",text:"Teslim edildi",on:{click:()=>db&&db.collection("orders").doc(o.id).update({status:"teslim",deliveredAt:Date.now()})}}))));
+  dyn.append(h("button",{class:"alt",style:"margin-top:20px",text:confirmEnd?"Emin misin? Bitirmek için tekrar dokun":"Günü bitir",on:{click:()=>{
+    if(!confirmEnd){confirmEnd=true;update();return}
+    confirmEnd=false;db&&db.collection("shifts").doc(id).update({end:Date.now()})}}}));
+}
+(async()=>{
+  build();
+  try{db=await Promise.race([window.dbReady,new Promise(r=>setTimeout(()=>r(null),10000))])}catch(e){}
+  if(db){
+    db.collection("orders").onSnapshot(q=>{orders=q.docs.map(d=>({id:d.id,...d.data()}));update()},()=>{});
+    db.doc("bell/ring").onSnapshot(d=>{const x=d.data();if(!bellInit){bellInit=true;lastBell=x?x.at:0;return}if(!x||x.at<=lastBell)return;lastBell=x.at;onBell()},()=>{});
+    db.collection("pw").onSnapshot(q=>{cpw={};q.docs.forEach(d=>{const x=d.data();cpw[x.courier]=x.hash});update()},()=>{});
+    db.doc("settings/admin").onSnapshot(d=>{adminHash=(d.data()||{}).hash||null},()=>{});
+    db.doc("settings/couriers").onSnapshot(d=>{names=(d.data()||{}).names||{};fillNames();update()},()=>{});
+    db.collection("shifts").onSnapshot(q=>{shifts={};q.docs.forEach(d=>shifts[d.id]=d.data());update()},()=>{});
+  }
+  update();
+  setInterval(update,60000);
+})();
+</script><script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import {getFirestore,doc,collection,addDoc,setDoc,updateDoc,deleteDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+const app=initializeApp({
+  apiKey:"AIzaSyDWPV4D5EKTf7pJ6EjsM3URZ29trx2abWM",
+  authDomain:"motti-kurye.firebaseapp.com",
+  projectId:"motti-kurye",
+  storageBucket:"motti-kurye.firebasestorage.app",
+  messagingSenderId:"676413691498",
+  appId:"1:676413691498:web:1baf5bb74217c56e581c13"
+});
+const fs=getFirestore(app);
+const wrap=ref=>({
+  set:d=>setDoc(ref,d),
+  update:d=>updateDoc(ref,d),
+  delete:()=>deleteDoc(ref),
+  onSnapshot:(n,e)=>onSnapshot(ref,s=>n({id:s.id,data:()=>s.exists()?s.data():undefined}),e)
+});
+window.__resolveDb({
+  doc:p=>wrap(doc(fs,p)),
+  collection:p=>({
+    add:async d=>wrap(await addDoc(collection(fs,p),d)),
+    doc:id=>wrap(doc(fs,p,id)),
+    onSnapshot:(n,e)=>onSnapshot(collection(fs,p),s=>n({docs:s.docs.map(x=>({id:x.id,data:()=>x.data()}))}),e)
+  })
+});
+</script>
+</body></html>
