@@ -94,19 +94,7 @@ const today=()=>orders.filter(o=>o.createdAt>=dayStart()).sort((a,b)=>b.createdA
 function delivered(c,s){return today().filter(o=>o.courier===c&&o.status==="teslim"&&s&&o.deliveredAt>=s.start&&(!s.end||o.deliveredAt<=s.end)).length}
 function setRole(r){role=r;confirmEnd=false;try{localStorage.setItem("role",r==="Yönetici"?"":(r||""))}catch(e){}build()}
 $("#sw").onclick=()=>setRole(null);
-async function ocrAdres(file,a,tel,stat){
-  stat.textContent="Fotoğraf okunuyor, bekle...";
-  try{
-    if(!window.Tesseract)await new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=res;s.onerror=rej;document.head.append(s)});
-    const r=await Tesseract.recognize(file,"tur+eng");
-    const txt=(r.data.text||"").replace(/\n{2,}/g,"\n").trim();
-    if(!txt){stat.textContent="Yazı okunamadı, daha yakından ve net çek.";return}
-    a.value=txt;
-    const m=txt.replace(/[\s\-\(\)]/g,"").match(/(?:\+90|0)?5\d{9}/);
-    if(m&&!tel.value)tel.value=m[0];
-    stat.textContent="Okundu ✓ Kontrol edip düzelt, sonra gönder.";
-  }catch(e){stat.textContent="Okunamadı, interneti kontrol edip tekrar dene."}
-}
+
 function build(){
   nameInputs=[];sel=null;$("#sw").hidden=!role;$("#stat").replaceChildren();
   const dyn=$("#dyn");dyn.replaceChildren();
@@ -122,11 +110,7 @@ function build(){
       const v=a.value.trim();if(!v||!db)return;b.disabled=true;
       try{await db.collection("orders").add({address:v,courier:s.value,phone:tel.value.trim(),amount:Number(amt.value)||0,pay:pay.value,status:"yeni",createdAt:Date.now()});a.value="";amt.value="";tel.value=""}catch(e){alert("Gönderilemedi, tekrar dene.")}
       b.disabled=false}}});
-    const camStat=h("div",{class:"mut"});
-const camIn=h("input",{type:"file",accept:"image/*",capture:"environment",style:"display:none"});
-const camBtn=h("button",{class:"alt",text:"📷 Fotoğraf çek, adresi otomatik yaz",on:{click:()=>camIn.click()}});
-camIn.onchange=()=>{if(camIn.files[0])ocrAdres(camIn.files[0],a,tel,camStat);camIn.value=""};
-    $("#stat").append(h("div",{class:"card"},h("b",{text:"Yeni sipariş"}),a,`camBtn,camIn,camStat, tel,s,amt,pay,b));nameInputs=COURIERS.map(c=>h("input",{placeholder:c,maxlength:"30"}));const nb=h("button",{class:"alt",text:"İsimleri kaydet",on:{click:async()=>{if(!db)return;const o={};COURIERS.forEach((c,i)=>o[c]=nameInputs[i].value.trim());try{await db.doc("settings/couriers").set({names:o});nb.textContent="Kaydedildi ✓";setTimeout(()=>nb.textContent="İsimleri kaydet",1500)}catch(e){alert("Kaydedilemedi.")}}}});$("#stat").append(h("details",{class:"card"},h("summary",{text:"Kurye isimleri"}),nameInputs,nb));fillNames();const pw=h("input",{type:"password",placeholder:"Yeni şifre (en az 4 karakter)"});const pb=h("button",{class:"alt",text:"Şifreyi değiştir",on:{click:async()=>{if(!db||pw.value.length<4){pb.textContent="En az 4 karakter";setTimeout(()=>pb.textContent="Şifreyi değiştir",1500);return}try{await db.doc("settings/admin").set({hash:hp(pw.value)});adminHash=hp(pw.value);pw.value="";pb.textContent="Değişti ✓"}catch(e){pb.textContent="Kaydedilemedi"}setTimeout(()=>pb.textContent="Şifreyi değiştir",1500)}}});$("#stat").append(h("details",{class:"card"},h("summary",{text:"Yönetici şifresi"}),pw,pb));
+    $("#stat").append(h("div",{class:"card"},h("b",{text:"Yeni sipariş"}),a,tel,s,amt,pay,b));nameInputs=COURIERS.map(c=>h("input",{placeholder:c,maxlength:"30"}));const nb=h("button",{class:"alt",text:"İsimleri kaydet",on:{click:async()=>{if(!db)return;const o={};COURIERS.forEach((c,i)=>o[c]=nameInputs[i].value.trim());try{await db.doc("settings/couriers").set({names:o});nb.textContent="Kaydedildi ✓";setTimeout(()=>nb.textContent="İsimleri kaydet",1500)}catch(e){alert("Kaydedilemedi.")}}}});$("#stat").append(h("details",{class:"card"},h("summary",{text:"Kurye isimleri"}),nameInputs,nb));fillNames();const pw=h("input",{type:"password",placeholder:"Yeni şifre (en az 4 karakter)"});const pb=h("button",{class:"alt",text:"Şifreyi değiştir",on:{click:async()=>{if(!db||pw.value.length<4){pb.textContent="En az 4 karakter";setTimeout(()=>pb.textContent="Şifreyi değiştir",1500);return}try{await db.doc("settings/admin").set({hash:hp(pw.value)});adminHash=hp(pw.value);pw.value="";pb.textContent="Değişti ✓"}catch(e){pb.textContent="Kaydedilemedi"}setTimeout(()=>pb.textContent="Şifreyi değiştir",1500)}}});$("#stat").append(h("details",{class:"card"},h("summary",{text:"Yönetici şifresi"}),pw,pb));
   }
   update();
 }
