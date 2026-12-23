@@ -4,7 +4,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#0B5FFF">
-  <style>
+ <style>
 :root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--bd:#e2e5ea;--ac:#e8590c;--acx:#fff;--ok:#2b8a3e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111418;--card:#1b1f26;--tx:#f1f3f6;--mut:#98a2b3;--bd:#2c323c;--ok:#51cf66;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#111418;--card:#1b1f26;--tx:#f1f3f6;--mut:#98a2b3;--bd:#2c323c;--ok:#51cf66;color-scheme:dark}
@@ -26,6 +26,18 @@ textarea,select,input{font:inherit;width:100%;padding:12px;border-radius:12px;bo
 .tag{font-size:12px;padding:3px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mut);white-space:nowrap}
 .tag.t{color:var(--ok);border-color:var(--ok)}
 .mut{color:var(--mut);font-size:14px}.warn{background:#fff3bf;color:#5f3b00;border-radius:12px;padding:10px;margin-bottom:10px}
+   body {
+  min-height: 100vh;
+  color: #fff;
+  background-color: #151515;
+  background-image:
+    linear-gradient(rgba(0,0,0,.3), rgba(0,0,0,.45) 90vw, #151515 133vw),
+    url("arkaplan.jpg");
+  background-size: 100% auto;
+  background-position: top;
+  background-repeat: no-repeat;
+}
+.card { color: var(--tx); }
 </style></head><body><main>
 <div class="top"><h1>Kurye Takip</h1><button class="alt sm" id="sw" hidden>Rol değiştir</button></div>
 <div id="warn"></div><div id="stat"></div><div id="dyn"></div>
